@@ -18,6 +18,13 @@ import {
   MOCK_DRAFTS,
   MOCK_TRANSACTIONS,
 } from '../stores/mockData';
+import {
+  createLocalProject,
+  exportLocalDraft,
+  mockRecharge,
+  runPlotToChainOffline,
+  runSparkGuideOffline,
+} from '../stores/offlineDemo';
 
 export { CATEGORY_LABELS, CATEGORY_COLORS };
 
@@ -128,6 +135,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     await get().recharge();
   },
   recharge: async () => {
+    if (!get().apiOnline) {
+      const res = mockRecharge(get().points);
+      set((s) => ({
+        points: res.points,
+        transactions: [res.transaction, ...s.transactions],
+      }));
+      get().showToast('充值成功 +50 星尘', 'success');
+      return;
+    }
     try {
       const res = await api.recharge();
       set((s) => ({
@@ -208,6 +224,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   currentProject: null,
   setCurrentProject: (project) => set({ currentProject: project }),
   createProject: async (title, mode, nodes = []) => {
+    if (!get().apiOnline) {
+      const project = createLocalProject(
+        title,
+        mode,
+        get().basket.map((i) => i.id),
+        nodes
+      );
+      set({ currentProject: project });
+      return project;
+    }
     try {
       const project = await api.createProject({
         title,
@@ -277,6 +303,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       get().showToast('星尘不足，无法导出', 'error');
       return false;
     }
+    if (!get().apiOnline) {
+      const draft = exportLocalDraft(project);
+      set({
+        points: get().points - 20,
+        drafts: [draft, ...get().drafts.filter((d) => d.id !== draft.id)],
+        currentProject: { ...project, exported: true },
+      });
+      get().showToast('脚本已导出到草稿', 'success');
+      return true;
+    }
     try {
       await get().persistProject();
       const { draft, points } = await api.exportProject(project.id);
@@ -304,8 +340,34 @@ export const useAppStore = create<AppState>((set, get) => ({
   sparkGuide: async (userMessage) => {
     const spark = get().sparkInput.trim();
     if (!spark && !userMessage) return;
+    set({ isLoading: true });
+
+    if (!get().apiOnline) {
+      await sleep(600);
+      const res = runSparkGuideOffline(spark, get().chatMessages, get().basket);
+      set((s) => ({
+        points: Math.max(0, s.points - res.cost),
+        chatMessages: [...s.chatMessages, res.message],
+        isLoading: false,
+      }));
+      if (res.shouldGenerateNodes && res.nodes) {
+        const project = get().currentProject;
+        if (project) {
+          set({
+            currentProject: {
+              ...project,
+              nodes: res.nodes,
+              updatedAt: Date.now(),
+            },
+          });
+        } else {
+          await get().createProject(spark.slice(0, 20), 'spark', res.nodes);
+        }
+      }
+      return;
+    }
+
     try {
-      set({ isLoading: true });
       const res = await api.sparkGuide({
         spark,
         chatHistory: get().chatMessages,
@@ -334,8 +396,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
   plotToChain: async (plotText) => {
+    set({ isLoading: true });
+
+    if (!get().apiOnline) {
+      await sleep(700);
+      const res = runPlotToChainOffline(plotText, get().basket);
+      set({ points: Math.max(0, get().points - res.cost), isLoading: false });
+      return res.nodes;
+    }
+
     try {
-      set({ isLoading: true });
       const res = await api.plotToChain({
         plotText,
         basketItems: get().basket,
@@ -434,7 +504,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         inspirations: MOCK_INSPIRATIONS,
         drafts: MOCK_DRAFTS,
       });
-      get().showToast('后端未连接，已切换离线 Demo', 'error');
+      get().showToast('预览 Demo 模式，可直接体验全部功能', 'info');
     }
   },
 

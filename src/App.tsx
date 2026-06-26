@@ -95,11 +95,11 @@ function App() {
                   className={`w-2.5 h-2.5 rounded-full ${apiOnline ? 'bg-dy-cyan animate-pulse' : 'bg-dy-accent'}`}
                 />
                 <span className="text-sm text-dy-text-muted">
-                  {apiOnline ? '后端已连接' : '离线 Demo'}
+                  {apiOnline ? '后端已连接' : '预览 Demo'}
                 </span>
               </div>
               <p className="text-sm text-dy-text-secondary">
-                {apiOnline ? '数据实时同步 SQLite' : '请启动后端服务'}
+                {apiOnline ? '数据实时同步 SQLite' : '可直接体验，无需安装'}
               </p>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link2, ChevronDown, ChevronUp, Loader2, MessageSquare } from 'lucide-react';
 import { api, CommentCategory } from '../services/api';
+import { mockCommentParse } from '../stores/offlineDemo';
 import { useAppStore } from '../stores/useAppStore';
 
 export default function CommentParsePanel() {
@@ -9,19 +10,24 @@ export default function CommentParsePanel() {
   const [loading, setLoading] = useState(false);
   const [categories, setCategories] = useState<CommentCategory[]>([]);
   const [total, setTotal] = useState(0);
+  const apiOnline = useAppStore((s) => s.apiOnline);
   const addToBasket = useAppStore((s) => s.addToBasket);
-  const showToast = useAppStore((s) => s.showToast);
 
   const handleParse = async () => {
     if (!url.trim()) return;
     setLoading(true);
     try {
-      const res = await api.commentParse(url.trim());
+      const res = apiOnline
+        ? await api.commentParse(url.trim())
+        : mockCommentParse(url.trim());
       setCategories(res.categories);
       setTotal(res.totalComments);
       setOpen(true);
     } catch {
-      showToast('评论解析失败', 'error');
+      const res = mockCommentParse(url.trim());
+      setCategories(res.categories);
+      setTotal(res.totalComments);
+      setOpen(true);
     } finally {
       setLoading(false);
     }
