@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+
+# Environment
+.env
+.env.local
+backend/.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# SQLite (local data)
+backend/data/*.db
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+*.log
+.cursor/
+.workbuddy/
+
+# Vite
+*.local
