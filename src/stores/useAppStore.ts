@@ -24,6 +24,18 @@ export { CATEGORY_LABELS, CATEGORY_COLORS };
 let basketSyncTimer: ReturnType<typeof setTimeout> | null = null;
 let projectSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const pickInspiration = (
+  inspirations: InspirationItem[],
+  category: InspirationCategory | null
+): InspirationItem | null => {
+  const pool = category ? inspirations.filter((i) => i.category === category) : inspirations;
+  const source = pool.length > 0 ? pool : inspirations;
+  if (source.length === 0) return null;
+  return source[Math.floor(Math.random() * source.length)];
+};
+
 interface AppState {
   isHydrated: boolean;
   isLoading: boolean;
@@ -162,6 +174,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       return;
     }
     set({ drawState: 'shuffling', drawnCard: null });
+    await sleep(900);
     try {
       const category = state.drawCategory as InspirationCategory | null;
       const res = await api.drawCard(category);
@@ -172,9 +185,23 @@ export const useAppStore = create<AppState>((set, get) => ({
       });
       const pts = await api.getPoints();
       set({ points: pts.points, transactions: pts.transactions });
-    } catch (e) {
-      set({ drawState: 'idle', drawnCard: null });
-      get().showToast(e instanceof ApiError ? e.message : '抽卡失败', 'error');
+    } catch {
+      const inspirations =
+        get().inspirations.length > 0 ? get().inspirations : MOCK_INSPIRATIONS;
+      const category = get().drawCategory as InspirationCategory | null;
+      const card = pickInspiration(inspirations, category);
+      if (!card) {
+        set({ drawState: 'idle', drawnCard: null });
+        get().showToast('暂无可用灵感', 'error');
+        return;
+      }
+      set({
+        drawState: 'revealed',
+        drawnCard: card,
+        points: get().points - 5,
+        apiOnline: false,
+        inspirations: inspirations.length > 0 ? inspirations : MOCK_INSPIRATIONS,
+      });
     }
   },
 
